@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {zipSync,strToU8} from 'fflate';
+import {validateArchive} from '../scripts/import-projects.mjs';
+const manifest=projects=>strToU8(JSON.stringify({version:1,projects}));
+test('zero projects is valid',()=>assert(validateArchive(zipSync({'projects/catalog.json':manifest([])}))));
+test('reject files escaping the project directory',()=>assert.throws(()=>validateArchive(zipSync({'projects/catalog.json':manifest([]),'../outside.txt':strToU8('x')})),/非项目文件/));
+test('reject missing media',()=>assert.throws(()=>validateArchive(zipSync({'projects/catalog.json':manifest([{id:'one',name:'One',website:'',media:[{path:'media/missing.png'}]}])})),/缺少素材/));
+test('reject executable links',()=>assert.throws(()=>validateArchive(zipSync({'projects/catalog.json':manifest([{id:'one',name:'One',website:'javascript:alert(1)',media:[]}])})),/HTTP/));
+test('accept a valid media project',()=>assert(validateArchive(zipSync({'projects/catalog.json':manifest([{id:'one',name:'One',website:'https://example.com',media:[{path:'media/test.png'}]}]),'projects/media/test.png':new Uint8Array([1,2,3])}))));
